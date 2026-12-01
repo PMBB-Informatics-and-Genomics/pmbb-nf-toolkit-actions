@@ -1,0 +1,150 @@
+# Pipeline conventions
+
+The rules every `pmbb-nf-toolkit-<x>` pipeline repo follows. They are borrowed from nf-core and match the layout of the template in `templates/pipeline/`. Versioning rules are in [VERSIONING.md](VERSIONING.md).
+
+## Repo layout
+
+```
+pmbb-nf-toolkit-<x>/
+  main.nf                     # entry workflow
+  nextflow.config             # params defaults, manifest (name, version, nextflowVersion), generic profiles
+  nextflow_schema.json        # single source of truth for params (nf-schema validation)
+  conf/                       # base.config (resources by label), test.config, generic docker/singularity/slurm/lsf profiles
+  modules/<name>/main.nf      # one process per module, stub: blocks
+  subworkflows/               # if needed
+  bin/                        # scripts
+  tests/                      # nf-test suites + small synthetic data (or fetch script)
+  docker/Dockerfile           # image = pennbiobank/<x>:<version> + :latest
+  docs/                       # optional extra docs
+  README.md                   # generated tables + prose
+  CHANGELOG.md
+  CITATION.cff / .zenodo.json
+  CLAUDE.md                   # module contract, test commands, forbidden actions
+  .github/workflows/          # thin callers of the shared reusable workflows
+```
+
+## Rules
+
+- No absolute paths. No queue names, hostnames or PMBB identifiers. The `scrub` action and pre-commit hook enforce this.
+- Profiles are **generic**. Site specifics come from `-c` / `-profile` in the private pmbb-nf-toolkit-site repo.
+- Every process has a resource label and a `stub:` block.
+- `manifest.nextflowVersion` pins the supported Nextflow version.
+- Outputs follow the I/O standards and write a `manifest.json`.
+
+## The CLAUDE.md contract
+
+Each pipeline repo carries a `CLAUDE.md` (the starting point is `templates/pipeline/CLAUDE.md`; add pipeline-specific notes). Its contract section says:
+
+- Every process: one resource label and a `stub:` block.
+- Every param is in `nextflow_schema.json` with a type and a description. The output directory param is `outdir`.
+- No absolute paths, queue names, hostnames or PMBB identifiers.
+- The Docker build context is `docker/` only. Never COPY pipeline code into the image.
+- `manifest.version` and `process.container` carry `// x-release-please-version`. Never edit versions by hand.
+- PR titles are Conventional Commits; use `!` for anything VERSIONING.md calls MAJOR. Update README prose in the same PR as behaviour or param changes.
+
+## Resource labels and `outdir`
+
+Use exactly one of the nf-core style labels on each process: `process_single`, `process_low`, `process_medium`, `process_high`, `process_long`, `process_high_memory`. Their resources are defined in `conf/base.config` (from the template), which `nextflow.config` includes.
+
+The output directory param is always named `outdir`.
+
+## Test tiers
+
+- **`core`**: nf-test cases tagged `core` run on every PR (`nf-test test --tag core`).
+- **Extended**: everything else (untagged cases) is the extended tier. It runs when the CI caller passes `extended: true`: by manual dispatch, the `extended-tests` PR label, or an optional weekly schedule.
+- The `ci` workflow also runs a stub run (`nextflow run . -profile test -stub-run --outdir stub-results`) and the repo-level checks (PR title, scrub, version sync, README tables, schema diff).
+
+## Test data rule (every pipeline ships public test data)
+
+Every pipeline must have a small, publicly available test dataset that runs its main path end to end on a GitHub-hosted runner. **There is no stub-only exemption.** A pipeline that can't be tested in CI can't be released.
+
+Reference-heavy pipelines (LD panels, annotation caches, reference panels) are the hard cases. Options, cheapest first:
+
+1. **Subset public references** to one chromosome or region (e.g. chr22 from 1000G) and commit or fetch them. Works when the tool tolerates partial references.
+2. **Build toy references** from public data, e.g. a small LD panel computed from 1000G chr22 samples, or an annotation cache cut down to one region. The results don't need to be scientifically meaningful, only deterministic enough to check.
+3. **Fetch and cache** larger public references for the CI extended tier (`actions/cache`, or release assets of `pmbb-nf-toolkit-test-data`). These must fit runner limits: about 14 GB free disk on standard runners, more on larger runners, and a 6 h job limit.
+
+CI core still needs option 1 or 2. Option 3 only adds coverage.
+
+**Where test data lives:** a dataset used by **one pipeline only** and **50 MB or less in total** is committed to that pipeline repo under `tests/data/`. That keeps every file below GitHub's 50 MB per-file warning; GitHub blocks files over 100 MB. A dataset used by **two or more pipeline repos** goes in `pmbb-nf-toolkit-test-data`, whatever its size, so there is one copy and pipelines can chain on the same data. Modules inside one repo count as one pipeline.
+
+**Reuse before you build (every time test data is created or changed):**
+
+1. Search `pmbb-nf-toolkit-test-data/inventory/datasets.csv` and `usage.csv` for a dataset that already covers the need (same data type, build and chr22 window). Use it if it exists, and add a `usage.csv` row for the new pipeline.
+2. Check the other pipeline repos' `tests/data/` for something equivalent. If a second pipeline needs a dataset that lives in one pipeline repo, **move it** to `-test-data` as a release asset and point both pipelines at it. Don't copy it.
+3. Only build a new dataset when nothing fits. Add it to the inventory first (`inventory/src/`, then `build.py`), and slice it to the shared chr22 window so it chains with the core fixtures. A larger one, or one shared by several pipelines, is built in `pmbb-nf-toolkit-test-data` and published there as a release asset tagged `<dataset-id>-v<N>`. Pipeline CI downloads it, checks its checksums and caches it.
+
+**Deliverable:** each pipeline's migration includes a feasibility entry (in `tests/README.md`) listing the test dataset and its source and licence, its size, the CI runtime, and which option was used. If no option works for a pipeline, that blocks its v1.0.0 and gets escalated. Real-data runs on a cluster don't fill the gap.
+
+## Docker context rule
+
+The image build context is the repo's `docker/` directory only (the CI and release workflows build with `context: docker`). `FROM` is pinned to a version tag. Never COPY pipeline code into the image; Nextflow provides the code at run time. The image is `pennbiobank/<x>:<version>`, plus `:latest` from 1.0.0 on.
+
+## Adding a pipeline
+
+1. Create and configure the repo with `scripts/new-pipeline-repo.sh`:
+
+   ```
+   new-pipeline-repo.sh <short-name> [--next] [--scaffold <dir>]
+   ```
+
+   It creates a private repo `pmbb-nf-toolkit-<short-name>` (with `-next` appended when `--next` is given, for a pipeline that will later swap with an existing public repo), applies squash-only merge settings, a read-only default workflow token, the labels `breaking`, `feature`, `needs-judgement`, `extended-tests` and `lpc-failure`, and sets the Docker Hub secrets (plus `ANTHROPIC_API_KEY` if a key file is present). With `--scaffold <dir>` it clones the repo and copies `templates/pipeline/` into it, filling in the name and repo placeholders. It needs an authenticated `gh` and the Docker Hub token file it names.
+2. Once the pipeline repo is public (at the v1.0.0 swap), apply `templates/ruleset-main.json` as the `main` ruleset, run from this repo's checkout: `gh api -X POST repos/PMBB-Informatics-and-Genomics/<repo>/rulesets --input templates/ruleset-main.json`.
+3. Follow the migration checklist below.
+
+## Migration checklist
+
+
+- [ ] **M1 Create (🐙 Zach):**
+  - Swapping pipeline: `scripts/new-pipeline-repo.sh <x> --next --scaffold <local checkout dir>`.
+  - Brand-new or private-forever pipeline: the same without `--next`.
+  - Then add the repo to the `nftk-lpc` and `nftk-site-ci` PATs.
+- [ ] **M2 Copy code, no history (🖥 Claude):**
+  - Nextflow → `main.nf` + `modules/<process_name_lowercase>/main.nf`, one process per module.
+  - Helper scripts → `bin/` (`chmod +x`).
+  - Dockerfile + env files → `docker/`.
+  - **Never copy:** `.sif` files, `biofilter_wrapper.nf`, Notion Markdown, test configs with LPC paths, `.vscode/`.
+- [ ] **M3 Params (Claude):**
+  - Every param goes in `nextflow_schema.json` (draft 2020-12, `$defs` groups, `allOf` order, type + description). Rename the output-dir param to `outdir`.
+  - Add `plugins { id 'nf-schema@2.1.1' }` and call `validateParameters()` at the top of the workflow. If a newer 2.x is current when implementing, use it and update `CONVENTIONS.md`.
+  - Remove the `biofilter_*` params and the optional `annotate` path that uses Biofilter (the Biofilter wrapper is not used for now); plots and top-hit tables are produced without gene annotations.
+- [ ] **M4 Config (Claude):**
+  - `manifest` with name, description, `homePage`, `version = '0.0.0' // x-release-please-version` and `nextflowVersion = '!>=24.04.3'`.
+  - `process.container = 'pennbiobank/<x>:0.0.0' // x-release-please-version`.
+  - Profiles `docker`, `singularity`, `test`, plus generic `slurm` and `lsf` with no queues.
+  - `includeConfig 'conf/base.config'`.
+- [ ] **M5 Processes (Claude):** every process gets one nf-core resource label and a `stub:` block. The stub run must pass: `nextflow run . -profile test -stub-run --outdir /tmp/stub`.
+- [ ] **M6 Test data (Claude + Zach):**
+  - Record provenance for every file in the old `test_data/`. Anything derived from PMBB is replaced.
+  - Build a public dataset small enough for `core` CI. First follow "Reuse before you build" in the Test data rule above: search the inventory (`datasets.csv`, `usage.csv`) and the other pipeline repos' `tests/data/`, and reuse or move an existing dataset instead of copying it. Keep a dataset in-repo under `tests/data/` only if this pipeline alone uses it and it's 50 MB or less in total; otherwise build it in `pmbb-nf-toolkit-test-data` (exists since 2026-12-01; see its README) and fetch it from that repo's release assets with a cache. Record every dataset used in the inventory.
+  - Write a feasibility entry in `tests/README.md`: dataset, source and licence, size, CI runtime, option used.
+  - **If no option works, stop and escalate.** No v1.0.0 without public test data.
+- [ ] **M7 nf-test (Claude):**
+  - `nf-test init`.
+  - A pipeline-level test tagged `core` on the test data. Snapshots for deterministic outputs; `nft-csv` / Groovy assertions for stochastic ones.
+  - Extended cases go untagged.
+  - Run `nf-test test --tag core` locally until it's green.
+- [ ] **M8 Image (Claude):**
+  - Build context is `docker/` only.
+  - `FROM` is pinned to a version tag.
+  - `docker build -t pennbiobank/<x>:0.0.0 docker/` succeeds locally.
+- [ ] **M9 Site material (Claude, in `pmbb-nf-toolkit-site`):**
+  - Old LPC test configs → `tests/<x>/<case>/params.yaml` (+ `checks.py` where the old test asserted outputs).
+  - `tests/<x>/pipeline.json` with `{"repo": "pmbb-nf-toolkit-<x>-next", "validate_refs": ["main"]}`.
+  - Reference/data paths → a `// <x>` block in `profiles/pmbb_references.config`.
+- [ ] **M10 Docs and metadata (Claude):**
+  - README from `templates/README_TEMPLATE.md` in the landing repo `pmbb-geno-pheno-toolkit`; tables via `schema_to_md.py`.
+  - `docs/outputs.json` listing the output files and columns.
+  - `toolkit.yml` (category, description, `platforms_tested: [local-docker]`).
+  - `.zenodo.json`, `CITATION.cff`, `CLAUDE.md` (from the template; add pipeline-specific notes).
+- [ ] **M11 Scrub (Claude):** `pre-commit install && pre-commit run --all-files` is clean.
+- [ ] **M12 First push and PRs (Zach pushes):**
+  - First commit `feat: initial import from geno_pheno_workbench` goes straight to `main`; there's no ruleset while private.
+  - Everything after that goes through PRs with conventional titles.
+  - Done when CI is green and core CI wall time is ≤ 15 min.
+- [ ] **M13 First release (Zach merges):** merge the release-please PR. Expected: tag `v0.1.0` and `pennbiobank/<x>:0.1.0`, with **no** `:latest` change.
+- [ ] **M14 LPC report run (☁️ Zach):**
+  - Run on the LPC as described in `ops/README.md` in the private pmbb-nf-toolkit-site repo (report run of `<x> <case> v0.1.0`).
+  - Compare key outputs (top hits, row counts) with the last legacy workbench run of the same configuration.
+  - Record differences in the release notes of the version that fixes them. Report-only: differences don't block anything.
+

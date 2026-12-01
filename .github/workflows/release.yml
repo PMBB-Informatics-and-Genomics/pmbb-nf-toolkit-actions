@@ -1,0 +1,112 @@
+name: pipeline-release
+on:
+  workflow_call:
+    inputs:
+      image: {type: string, required: true}
+      actions-ref: {type: string, default: v1}
+      zenodo-sandbox: {type: boolean, default: false}
+      required-checks: {type: string, default: 'ci / Checks,ci / Stub run,ci / nf-test'}
+    secrets:
+      DOCKERHUB_USERNAME: {required: true}
+      DOCKERHUB_TOKEN: {required: true}
+      ZENODO_TOKEN: {required: false}
+
+jobs:
+  # Enforced gate that works on private repos (GitHub Free has no branch protection there):
+  # nothing is tagged, built or DOI'd unless the required CI checks passed on this exact commit.
+  ci-green:
+    name: CI green on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRED: ${{ inputs.required-checks }}
+        run: |
+          IFS=, read -ra req <<< "$REQUIRED"
+          for _ in $(seq 1 110); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" --jq '.check_runs')
+            echo "Observed check-runs on $GITHUB_SHA:"
+            jq -r '.[] | "  \(.name): \(.status) \(.conclusion)"' <<< "$runs"
+            pending=0; failed=0
+            for name in "${req[@]}"; do
+              state=$(jq -r --arg n "$name" '[.[] | select(.name == $n)] | sort_by(.started_at) | last | "\(.status) \(.conclusion)"' <<< "$runs")
+              case "$state" in
+                "completed success") ;;
+                "completed "*) echo "::error::$name on $GITHUB_SHA: $state"; failed=1 ;;
+                *) pending=1 ;;
+              esac
+            done
+            [ "$failed" = 1 ] && exit 1
+            [ "$pending" = 0 ] && { echo "Required CI checks green on $GITHUB_SHA"; exit 0; }
+            sleep 60
+          done
+          echo "::error::Timed out waiting for CI on $GITHUB_SHA"; exit 1
+
+  release-please:
+    needs: ci-green
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+      major: ${{ steps.rp.outputs.major }}
+      minor: ${{ steps.rp.outputs.minor }}
+      patch: ${{ steps.rp.outputs.patch }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  image:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ needs.release-please.outputs.tag }}'}
+      - name: Tags (:latest only from 1.0.0 on)
+        id: tags
+        env:
+          IMAGE: ${{ inputs.image }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+          MAJOR: ${{ needs.release-please.outputs.major }}
+        run: |
+          {
+            echo "list<<EOF"
+            echo "${IMAGE}:${VERSION}"
+            if [[ "$MAJOR" =~ ^[0-9]+$ ]] && [ "$MAJOR" -ge 1 ]; then echo "${IMAGE}:latest"; fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: {username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}'}
+      - uses: docker/build-push-action@v6
+        with:
+          context: docker
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
+          cache-from: type=gha
+
+  zenodo:
+    needs: [release-please, image]
+    if: >-
+      needs.release-please.outputs.created == 'true' &&
+      needs.release-please.outputs.major != '0' &&
+      needs.release-please.outputs.minor == '0' &&
+      needs.release-please.outputs.patch == '0' &&
+      github.event.repository.private == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ needs.release-please.outputs.tag }}', fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with: {repository: PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-actions, ref: '${{ inputs.actions-ref }}', path: .nftk}
+      - env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+          SANDBOX: ${{ inputs.zenodo-sandbox }}
+        run: python3 .nftk/actions/zenodo/zenodo_release.py --tag "$TAG" --repo "$GITHUB_REPOSITORY" $([ "$SANDBOX" = "true" ] && echo --sandbox)

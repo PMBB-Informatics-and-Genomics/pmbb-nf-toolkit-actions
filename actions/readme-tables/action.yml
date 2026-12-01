@@ -1,0 +1,12 @@
+name: README parameter tables
+description: Regenerate (or check) README parameter tables from nextflow_schema.json
+inputs:
+  working-directory: {description: Pipeline directory, default: '.'}
+  check: {description: "'true' = fail if out of date instead of writing", default: 'true'}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env: {CHECK: '${{ inputs.check }}'}
+      run: python3 "$GITHUB_ACTION_PATH/schema_to_md.py" $([ "$CHECK" = "true" ] && echo --check)

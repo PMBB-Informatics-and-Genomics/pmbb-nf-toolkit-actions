@@ -1,0 +1,8 @@
+{
+  "title": "__REPO__",
+  "description": "__REPO__: Nextflow pipeline of the PMBB nf-toolkit.",
+  "upload_type": "software",
+  "creators": [{"name": "Rodriguez, Zachary", "affiliation": "University of Pennsylvania"}],
+  "license": "MIT",
+  "keywords": ["nextflow", "genomics", "PMBB"]
+}

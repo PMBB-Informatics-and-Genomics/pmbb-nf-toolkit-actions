@@ -1,0 +1,5 @@
+- id: pmbb-scrub
+  name: PMBB scrub check
+  entry: actions/scrub/scrub_check.py
+  language: script
+  pass_filenames: true

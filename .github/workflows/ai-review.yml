@@ -1,0 +1,36 @@
+name: ai-review
+on:
+  workflow_call:
+    inputs:
+      pr-number: {type: string, required: false}
+    secrets:
+      ANTHROPIC_API_KEY: {required: false}
+jobs:
+  review:
+    name: AI review
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    steps:
+      - id: key
+        env: {KEY: '${{ secrets.ANTHROPIC_API_KEY }}'}
+        run: |
+          if [ -n "$KEY" ]; then echo run=true >> "$GITHUB_OUTPUT"
+          else echo run=false >> "$GITHUB_OUTPUT"; echo "::notice::ANTHROPIC_API_KEY not set; AI review skipped. Run /code-review locally."; fi
+      - if: steps.key.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - if: steps.key.outputs.run == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number || inputs.pr-number }} in ${{ github.repository }}.
+            Follow this repo's CLAUDE.md. Check, in order:
+            1. Versioning: apply https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-actions/blob/v1/VERSIONING.md.
+               If a default or the statistical method changes results, or an output file/column is renamed or removed,
+               and the PR title has no '!', say so explicitly.
+            2. If parameters, inputs, outputs or behaviour changed, README prose was updated in this PR.
+            3. No PMBB/LPC-specific paths, queue names, hostnames, IDs or credentials.
+            4. Correctness bugs in Nextflow/Groovy, Python, R or shell.
+            Post one PR review comment with findings ranked most severe first, or "No issues found."
+          claude_args: --max-turns 15

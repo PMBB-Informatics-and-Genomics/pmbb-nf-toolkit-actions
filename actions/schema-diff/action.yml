@@ -1,0 +1,27 @@
+name: Schema diff
+description: Label a PR breaking/feature from nextflow_schema.json vs the last release tag
+inputs:
+  working-directory: {description: Pipeline directory, default: '.'}
+  pr-title: {description: PR title; must contain '!' for breaking changes, required: true}
+  pr-number: {description: PR number to label, required: true}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PR_TITLE: ${{ inputs.pr-title }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+      run: |
+        tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+        if [ -z "$tag" ]; then echo "No release tag yet; skipping schema diff."; exit 0; fi
+        # './' makes the path relative to working-directory (needed for the fixture in -actions selftest)
+        if ! git cat-file -e "$tag:./nextflow_schema.json" 2>/dev/null; then echo "No schema at $tag; skipping."; exit 0; fi
+        git show "$tag:./nextflow_schema.json" > "$RUNNER_TEMP/base_schema.json"
+        set +e
+        python3 "$GITHUB_ACTION_PATH/schema_diff.py" "$RUNNER_TEMP/base_schema.json" nextflow_schema.json \
+          --title "$PR_TITLE" --labels-out "$RUNNER_TEMP/labels.txt"
+        status=$?
+        set -e
+        while read -r l; do gh pr edit "$PR_NUMBER" --add-label "$l" || echo "could not add label $l"; done < "$RUNNER_TEMP/labels.txt"
+        exit $status

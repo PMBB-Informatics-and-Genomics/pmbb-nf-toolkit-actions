@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fixture",
+  "type": "object",
+  "$defs": {
+    "main": {"title": "Main", "type": "object", "properties": {
+      "name": {"type": "string", "default": "world", "description": "Who to greet"},
+      "outdir": {"type": "string", "default": "results", "description": "Output directory"}}}
+  },
+  "allOf": [{"$ref": "#/$defs/main"}]
+}

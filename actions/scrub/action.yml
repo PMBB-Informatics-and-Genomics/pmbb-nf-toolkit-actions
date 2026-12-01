@@ -1,0 +1,12 @@
+name: PMBB scrub check
+description: Fail if PMBB/LPC site-specific strings are in tracked files
+inputs:
+  working-directory:
+    description: Directory of the repo to scan
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: python3 "$GITHUB_ACTION_PATH/scrub_check.py"

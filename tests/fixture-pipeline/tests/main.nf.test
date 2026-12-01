@@ -1,0 +1,12 @@
+nextflow_pipeline {
+    name "fixture end to end"
+    script "../main.nf"
+    tag "core"
+    test("greets") {
+        when { params { outdir = "$outputDir" } }
+        then {
+            assert workflow.success
+            assert path("$outputDir/hello.txt").text == "hello test\n"
+        }
+    }
+}

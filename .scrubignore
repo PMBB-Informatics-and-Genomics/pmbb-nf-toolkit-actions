@@ -1,0 +1,2 @@
+actions/scrub/test_scrub_check.py
+actions/*/test_*.py

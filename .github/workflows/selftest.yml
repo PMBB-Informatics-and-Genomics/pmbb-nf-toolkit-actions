@@ -1,0 +1,21 @@
+name: selftest
+on:
+  pull_request:
+  push: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: read, pull-requests: write}
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install pytest && python -m pytest actions -q
+      - run: python3 actions/scrub/scrub_check.py
+  fixture:
+    uses: ./.github/workflows/ci.yml
+    with:
+      image: pennbiobank/nftk-fixture
+      actions-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      working-directory: tests/fixture-pipeline
