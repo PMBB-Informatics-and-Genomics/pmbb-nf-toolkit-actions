@@ -2,5 +2,6 @@
   "release-type": "simple",
   "bump-minor-pre-major": true,
   "include-v-in-tag": true,
+  "include-component-in-tag": false,
   "packages": {".": {"package-name": "__REPO__", "extra-files": ["nextflow.config"]}}
 }
