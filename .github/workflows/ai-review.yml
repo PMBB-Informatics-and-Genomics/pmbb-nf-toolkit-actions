@@ -6,21 +6,29 @@ on:
     secrets:
       ANTHROPIC_API_KEY: {required: false}
 jobs:
-  review:
-    name: AI review
+  # Separate job: GitHub resolves every action a job uses (including claude-code-action's
+  # internal oven-sh/setup-bun, which the org allowlist blocks) before its first step runs.
+  # A skipped job resolves nothing, so without a key this workflow passes cleanly.
+  gate:
+    name: AI review gate
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
+    outputs: {run: '${{ steps.key.outputs.run }}'}
     steps:
       - id: key
         env: {KEY: '${{ secrets.ANTHROPIC_API_KEY }}'}
         run: |
           if [ -n "$KEY" ]; then echo run=true >> "$GITHUB_OUTPUT"
           else echo run=false >> "$GITHUB_OUTPUT"; echo "::notice::ANTHROPIC_API_KEY not set; AI review skipped. Run /code-review locally."; fi
-      - if: steps.key.outputs.run == 'true'
-        uses: actions/checkout@v4
+  review:
+    name: AI review
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - if: steps.key.outputs.run == 'true'
-        uses: anthropics/claude-code-action@v1
+      - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |

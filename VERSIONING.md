@@ -36,7 +36,7 @@ Release-As: 1.0.0
 
 Then merge the release PR it opens.
 
-Note: release-please PRs are opened with `GITHUB_TOKEN`, so CI does not run on them. Once a repo is public with the ruleset, they are merged via the admin bypass. This is safe because the release workflow's `ci-green` gate checks CI on the merge SHA before anything is released.
+Note: release-please PRs are opened by a bot, so their CI and AI review runs stop at `action_required` (shown as a red X with 0 jobs) until someone clicks "Approve and run". Approving is optional. Once a repo is public with the ruleset, they are merged via the admin bypass. This is safe because the release workflow's `ci-green` gate checks CI on the merge SHA before anything is released.
 
 ## Zenodo DOI rule
 
