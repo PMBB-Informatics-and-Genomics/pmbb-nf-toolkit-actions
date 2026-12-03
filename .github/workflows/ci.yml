@@ -67,6 +67,14 @@ jobs:
       - name: Read version from nextflow.config
         id: ver
         run: echo "v=$(sed -nE "s/^ *version *= *'([^']+)'.*x-release-please-version.*/\1/p" nextflow.config)" >> "$GITHUB_OUTPUT"
+      - name: Free runner disk space
+        # Large images (e.g. SAIGE, R built from source) fill the 14 GB runner disk when loaded
+        working-directory: /
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker image prune -af > /dev/null
+          df -h / | tail -1
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
