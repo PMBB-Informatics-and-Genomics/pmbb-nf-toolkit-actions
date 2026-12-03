@@ -60,6 +60,7 @@ The output directory param is always named `outdir`.
 
 - **Files a script opens by path must be process inputs.** If a script reads a path from a config (a table named in a YAML, say), declare that file as a process input too. Docker mounts only the work directory and declared inputs, so a pipeline that works without a container fails under `-profile docker`.
 - **Keep snapshot outputs deterministic.** Sort channels before `collect` when the order reaches an output file (for example `toSortedList { a, b -> a.name <=> b.name }`), or snapshots and users see a different column order on every run.
+- **First release is 0.1.0.** The template sets `"initial-version": "0.1.0"` in `release-please-config.json`. Without it, release-please proposes 1.0.0 for a repo whose manifest is `0.0.0` and has no release yet (phenotyping pilot, 2026-12-03).
 - **Check what the image really contains.** A `pip:` section in `environment.yml` can silently replace a conda-pinned package (pip installs its own copy). After a build, run `pip list` and `pip check` in the image and pin what actually resolved, in both `docker/environment.yml` and `requirements.txt`.
 
 ## Test data rule (every pipeline ships public test data)
