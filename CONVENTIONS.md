@@ -62,6 +62,10 @@ The output directory param is always named `outdir`.
 - **Keep snapshot outputs deterministic.** Sort channels before `collect` when the order reaches an output file (for example `toSortedList { a, b -> a.name <=> b.name }`), or snapshots and users see a different column order on every run.
 - **First release is 0.1.0.** The template sets `"initial-version": "0.1.0"` in `release-please-config.json`. Without it, release-please proposes 1.0.0 for a repo whose manifest is `0.0.0` and has no release yet (phenotyping pilot, 2026-12-03).
 - **Check what the image really contains.** A `pip:` section in `environment.yml` can silently replace a conda-pinned package (pip installs its own copy). After a build, run `pip list` and `pip check` in the image and pin what actually resolved, in both `docker/environment.yml` and `requirements.txt`.
+- **Set analysis-dependent param defaults before the `include` lines.** An included module gets a copy of `params` as it is at include time. A default set later in `main.nf` (`params.x = ...` after the includes) is null inside modules. Keep such defaults out of `nextflow.config` too: params set there are read-only, so `main.nf` can't override them (SAIGE pilot, 2026-12-03).
+- **Open input paths with Nextflow `file()`, never `java.io.File`.** Tests read test-data release assets by https URL; `file()` handles URLs and process inputs stage them, `java.io.File` fails (SAIGE pilot).
+- **Make the image smoke test import everything.** The Dockerfile's last `RUN` should import every Python package the scripts use and run each tool's `--help`. An unpinned upstream (NEAT-Plots) changed its layout and only a strict import caught it (SAIGE pilot).
+- **Expect a dev test to pass by accident.** Dev test folders can hold stray files that hide a wrong path (SAIGE variant PheWAS read `<prefix>.fam`, which existed only as a copy). Tests that read clean release assets catch this; fix the pipeline, not the data.
 
 ## Test data rule (every pipeline ships public test data)
 
