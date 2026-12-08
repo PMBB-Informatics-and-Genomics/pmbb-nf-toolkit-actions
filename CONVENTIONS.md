@@ -64,7 +64,8 @@ The output directory param is always named `outdir`.
 - **Check what the image really contains.** A `pip:` section in `environment.yml` can silently replace a conda-pinned package (pip installs its own copy). After a build, run `pip list` and `pip check` in the image and pin what actually resolved, in both `docker/environment.yml` and `requirements.txt`.
 - **Set analysis-dependent param defaults before the `include` lines.** An included module gets a copy of `params` as it is at include time. A default set later in `main.nf` (`params.x = ...` after the includes) is null inside modules. Keep such defaults out of `nextflow.config` too: params set there are read-only, so `main.nf` can't override them (SAIGE pilot, 2026-12-03).
 - **Open input paths with Nextflow `file()`, never `java.io.File`.** Tests read test-data release assets by https URL; `file()` handles URLs and process inputs stage them, `java.io.File` fails (SAIGE pilot).
-- **Make the image smoke test import everything.** The Dockerfile's last `RUN` should import every Python package the scripts use and run each tool's `--help`. An unpinned upstream (NEAT-Plots) changed its layout and only a strict import caught it (SAIGE pilot).
+- **Make the image smoke test import everything.** `docker/smoke.sh` should import every Python package the scripts use and run each tool's `--help`. An unpinned upstream (NEAT-Plots) changed its layout and only a strict import caught it (SAIGE pilot).
+- **Run the smoke test without activation.** The phenotyping v0.1.0 smoke test ran under `micromamba run`, so it passed while the image had no `/opt/conda/bin` on `PATH`; the first LPC task failed with "Command 'ps' required by nextflow ... cannot be found" (2026-12-08). See the Image rule.
 - **Expect a dev test to pass by accident.** Dev test folders can hold stray files that hide a wrong path (SAIGE variant PheWAS read `<prefix>.fam`, which existed only as a copy). Tests that read clean release assets catch this; fix the pipeline, not the data.
 
 ## Test data rule (every pipeline ships public test data)
@@ -92,6 +93,15 @@ CI core still needs option 1 or 2. Option 3 only adds coverage.
 ## Docker context rule
 
 The image build context is the repo's `docker/` directory only (the CI and release workflows build with `context: docker`). `FROM` is pinned to a version tag. Never COPY pipeline code into the image; Nextflow provides the code at run time. The image is `pennbiobank/<x>:<version>`, plus `:latest` from 1.0.0 on.
+
+## Image rule (works under Singularity, checked after every build)
+
+The LPC and most HPCs run the image with Singularity/Apptainer, which differs from Docker in two ways that have broken a release (phenotyping v0.1.0 on the LPC): it skips the Docker `ENTRYPOINT`, so micromamba/conda activation never happens, and it runs as the calling, non-root user.
+
+- **Tools are on the image's own `PATH`.** Set `ENV PATH=/opt/conda/bin:$PATH` (or wherever the tools live). Never rely on the entrypoint or `micromamba run` to find them.
+- **`bash` and `ps` are in the image.** Nextflow needs both in every task (`ps` for task metrics; conda `procps-ng` or apt `procps`).
+- **`docker/smoke.sh` lists everything the pipeline uses:** each tool's `--version`/`--help` and one import of every Python (or R `library()`) package the scripts need. The Dockerfile copies it to `/usr/local/bin/nftk-smoke` and runs it last, in exec form (`RUN ["/bin/sh", "/usr/local/bin/nftk-smoke"]`), so the build's activating `SHELL` can't hide a `PATH` problem.
+- **CI checks it the Singularity way.** After building the image, the shared CI runs it with `--entrypoint ""` as uid 54321 with `HOME=/tmp`: `ps` must be on `PATH` and `nftk-smoke` must pass. A missing `nftk-smoke` is a warning for now and becomes an error once every pipeline has one.
 
 ## Adding a pipeline
 
@@ -141,6 +151,8 @@ The image build context is the repo's `docker/` directory only (the CI and relea
   - Build context is `docker/` only.
   - `FROM` is pinned to a version tag.
   - `docker build -t pennbiobank/<x>:0.0.0 docker/` succeeds locally.
+  - Image rule: `ENV PATH` set, `procps` installed, `docker/smoke.sh` complete and run last in exec form.
+  - `docker run --rm --entrypoint "" --user 54321:54321 -e HOME=/tmp pennbiobank/<x>:0.0.0 sh /usr/local/bin/nftk-smoke` passes.
 - [ ] **M9 Site material (Claude, in `pmbb-nf-toolkit-site`):**
   - Old LPC test configs → `tests/<x>/<case>/params.yaml` (+ `checks.py` where the old test asserted outputs).
   - `tests/<x>/pipeline.json` with `{"repo": "pmbb-nf-toolkit-<x>-next", "validate_refs": ["main"]}`.
