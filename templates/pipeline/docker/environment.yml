@@ -3,3 +3,4 @@ channels:
   - bioconda
 dependencies:
   - python=3.11
+  - procps-ng   # `ps`, for Nextflow task metrics

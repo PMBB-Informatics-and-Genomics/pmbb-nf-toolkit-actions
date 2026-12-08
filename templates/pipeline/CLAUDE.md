@@ -5,6 +5,7 @@
 - Params: every param is in nextflow_schema.json with type + description. Output directory is `outdir`.
 - No absolute paths, queue names, hostnames or PMBB identifiers. Site config lives in pmbb-nf-toolkit-site.
 - Docker build context is docker/ only. Never COPY pipeline code into the image.
+- Image works under Singularity: tools on the image's ENV PATH (no entrypoint/activation), `procps` installed, and `docker/smoke.sh` checks every tool and package (CONVENTIONS.md, Image rule).
 - manifest.version and process.container carry `// x-release-please-version`. Never edit versions by hand.
 
 ## Commands

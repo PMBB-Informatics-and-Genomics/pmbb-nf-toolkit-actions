@@ -83,6 +83,18 @@ jobs:
           tags: ${{ inputs.image }}:${{ steps.ver.outputs.v }}
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      - name: Image runs as Singularity runs it
+        # Singularity/Apptainer skips the Docker ENTRYPOINT (so no micromamba/conda activation)
+        # and runs as the calling, non-root user. Every task needs bash and ps from the image's
+        # own ENV PATH; then the image's smoke test (docker/smoke.sh) must pass the same way.
+        env: {IMG: '${{ inputs.image }}:${{ steps.ver.outputs.v }}'}
+        run: |
+          docker run --rm --entrypoint "" --user 54321:54321 -e HOME=/tmp "$IMG" /bin/bash -c '
+            set -e
+            command -v ps >/dev/null || { echo "::error::ps is not on the image PATH (Nextflow needs it; add procps)"; exit 1; }
+            if [ -f /usr/local/bin/nftk-smoke ]; then sh /usr/local/bin/nftk-smoke
+            else echo "::warning::no /usr/local/bin/nftk-smoke in the image (CONVENTIONS.md, Image rule)"; fi
+            echo "image ok without entrypoint as uid $(id -u)"'
       - name: Install nf-test
         run: curl -fsSL https://get.nf-test.com | bash -s ${{ inputs.nf-test-version }} && sudo mv nf-test /usr/local/bin/
       - name: Run nf-test
