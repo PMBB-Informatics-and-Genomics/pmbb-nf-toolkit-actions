@@ -2,7 +2,23 @@
   "title": "__REPO__",
   "description": "__REPO__: Nextflow pipeline of the PMBB nf-toolkit.",
   "upload_type": "software",
-  "creators": [{"name": "Rodriguez, Zachary", "affiliation": "University of Pennsylvania"}],
+  "creators": [
+    {
+      "name": "Rodriguez, Zachary",
+      "affiliation": "University of Pennsylvania",
+      "orcid": "0000-0002-4591-803X"
+    },
+    {
+      "name": "Penn Medicine BioBank"
+    }
+  ],
   "license": "MIT",
-  "keywords": ["nextflow", "genomics", "PMBB"]
+  "keywords": ["nextflow", "genomics", "PMBB"],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/PMBB-Informatics-and-Genomics/__REPO__",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
 }
