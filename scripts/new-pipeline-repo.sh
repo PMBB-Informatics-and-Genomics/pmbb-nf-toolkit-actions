@@ -7,8 +7,9 @@ SECRETS=~/.config/pmbb-nftk
 usage="usage: new-pipeline-repo.sh <short-name> [--next] [--scaffold <dir>]"
 case ${1:-} in ""|-h|--help) echo "$usage" >&2; exit 2 ;; esac
 short=$1; shift
-if ! [[ $short =~ ^[a-z0-9-]+$ ]]; then
-  echo "invalid short name '$short' (allowed: lowercase letters, digits, hyphen)" >&2; exit 2
+# Dots are allowed for legacy names like plink-2.0-gwas (also a valid Docker Hub image name).
+if ! [[ $short =~ ^[a-z0-9]+([.-][a-z0-9]+)*$ ]]; then
+  echo "invalid short name '$short' (allowed: lowercase letters and digits, joined by single '.' or '-')" >&2; exit 2
 fi
 repo="pmbb-nf-toolkit-$short"; scaffold=""
 while [ $# -gt 0 ]; do
@@ -52,7 +53,7 @@ fi
 if [ -n "$scaffold" ]; then
   gh repo clone "$ORG/$repo" "$scaffold"
   cp -rn "$here/templates/pipeline/." "$scaffold/"
-  grep -rl "__NAME__\|__REPO__" "$scaffold" --exclude-dir=.git | xargs sed -i "s/__REPO__/pmbb-nf-toolkit-$short/g; s/__NAME__/$short/g"
+  grep -rl "__NAME__\|__REPO__" "$scaffold" --exclude-dir=.git | xargs sed -i "s|__REPO__|pmbb-nf-toolkit-$short|g; s|__NAME__|$short|g"
 fi
 echo "Created $ORG/$repo."
 echo "REMINDER: add $repo to the fine-grained PATs nftk-lpc and nftk-site-ci (GitHub → Settings → Developer settings)."
