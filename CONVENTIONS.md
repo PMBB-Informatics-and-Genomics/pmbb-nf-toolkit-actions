@@ -161,7 +161,7 @@ The LPC and most HPCs run the image with Singularity/Apptainer, which differs fr
   - README from `templates/README_TEMPLATE.md` in the landing repo `pmbb-geno-pheno-toolkit`; tables via `schema_to_md.py`.
   - `docs/outputs.json` listing the output files and columns.
   - `toolkit.yml` (category, description, `platforms_tested: [local-docker]`).
-  - `.zenodo.json`, `CITATION.cff`, `CLAUDE.md` (from the template; add pipeline-specific notes).
+  - `.zenodo.json`, `CITATION.cff`, `CLAUDE.md` (from the template; add pipeline-specific notes). Replace the placeholder description (`.zenodo.json` `description`, `CITATION.cff` `abstract`) with one sentence on what the pipeline does, and set its keywords. Creators: Zachary Rodriguez (ORCID) and Penn Medicine BioBank. These become the Zenodo record at v1.0.0; check them with a draft deposition before the swap.
 - [ ] **M11 Scrub (Claude):** `pre-commit install && pre-commit run --all-files` is clean.
 - [ ] **M12 First push and PRs (Zach pushes):**
   - First commit `feat: initial import from geno_pheno_workbench` goes straight to `main`; there's no ruleset while private.
