@@ -5,3 +5,6 @@ results/
 .nftk/
 *.sif
 .nf-test.log
+__pycache__/
+*.pyc
+.pytest_cache/
