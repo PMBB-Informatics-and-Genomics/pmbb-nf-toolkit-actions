@@ -36,7 +36,7 @@ Release-As: 1.0.0
 
 Then merge the release PR it opens.
 
-Note: release-please PRs are opened by a bot, so their CI and AI review runs stop at `action_required` (shown as a red X with 0 jobs) until someone clicks "Approve and run". Approving is optional. Once a repo is public with the ruleset, they are merged via the admin bypass. This is safe because the release workflow's `ci-green` gate checks CI on the merge SHA before anything is released.
+Note: with the org's release GitHub App (secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`, app installed on the repo), release-please opens its PRs as the app, so CI runs on them and they merge through the ruleset like any PR. Without the app it falls back to `github.token`: GitHub starts no workflows for PRs opened that way, so the required checks never report and the ruleset blocks the merge. Close and reopen the PR to start CI. Org secrets don't reach private repos on GitHub Free, so private `-next` repos use the fallback; they have no ruleset, so their release PRs merge as before. The release workflow's `ci-green` gate still checks CI on the merge SHA before anything is released.
 
 ## Zenodo DOI rule
 

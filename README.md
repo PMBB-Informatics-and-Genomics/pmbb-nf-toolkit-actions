@@ -9,7 +9,7 @@ Reusable workflows (`.github/workflows/`):
 | Workflow | Name | Inputs | Secrets |
 |---|---|---|---|
 | `ci.yml` | `pipeline-ci` | `image` (required), `actions-ref` (default `v1`), `nextflow-version` (default `24.04.3`), `nf-test-version` (default `0.9.2`), `extended` (default false), `pytest` (default false), `working-directory` (default `.`) | none |
-| `release.yml` | `pipeline-release` | `image` (required), `actions-ref` (default `v1`), `zenodo-sandbox` (default false), `required-checks` (default `ci / Checks,ci / Stub run,ci / nf-test`) | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (required); `ZENODO_TOKEN` (optional) |
+| `release.yml` | `pipeline-release` | `image` (required), `actions-ref` (default `v1`), `zenodo-sandbox` (default false), `required-checks` (default `ci / Checks,ci / Stub run,ci / nf-test`) | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (required); `ZENODO_TOKEN`, `RELEASE_APP_ID` + `RELEASE_APP_PRIVATE_KEY` (optional; org secrets of the release GitHub App, so release PRs get CI) |
 | `ai-review.yml` | `ai-review` | `pr-number` (optional) | `ANTHROPIC_API_KEY` (optional) |
 | `selftest.yml` | `selftest` | none | none |
 
