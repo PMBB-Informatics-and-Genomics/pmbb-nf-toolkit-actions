@@ -10,6 +10,10 @@ on:
       DOCKERHUB_USERNAME: {required: true}
       DOCKERHUB_TOKEN: {required: true}
       ZENODO_TOKEN: {required: false}
+      # Optional GitHub App (org secrets). Release PRs opened with github.token get no CI, which
+      # a ruleset with required checks then blocks; an app token makes CI run on them.
+      RELEASE_APP_ID: {required: false}
+      RELEASE_APP_PRIVATE_KEY: {required: false}
 
 jobs:
   # Enforced gate that works on private repos (GitHub Free has no branch protection there):
@@ -53,10 +57,19 @@ jobs:
       major: ${{ steps.rp.outputs.major }}
       minor: ${{ steps.rp.outputs.minor }}
       patch: ${{ steps.rp.outputs.patch }}
+    env:
+      APP_ID: ${{ secrets.RELEASE_APP_ID }}
     steps:
+      - id: app
+        if: env.APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - id: rp
         uses: googleapis/release-please-action@v4
         with:
+          token: ${{ steps.app.outputs.token || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
