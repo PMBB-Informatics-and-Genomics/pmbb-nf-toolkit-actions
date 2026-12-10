@@ -57,8 +57,12 @@ jobs:
         continue-on-error: true
         uses: nf-core/setup-nextflow@v2
         with: {version: '${{ inputs.nextflow-version }}'}
+      # The failed attempt leaves a half-installed copy that the retry would reuse: delete it first.
       - if: steps.nf.outcome == 'failure'
-        run: echo "::warning::Nextflow setup failed; retrying in 30 s" && sleep 30
+        run: |
+          echo "::warning::Nextflow setup failed; deleting the partial install and retrying in 30 s"
+          rm -rf "$RUNNER_TOOL_CACHE/nextflow" "$HOME/.nextflow/framework"
+          sleep 30
       - if: steps.nf.outcome == 'failure'
         uses: nf-core/setup-nextflow@v2
         with: {version: '${{ inputs.nextflow-version }}'}
@@ -75,8 +79,12 @@ jobs:
         continue-on-error: true
         uses: nf-core/setup-nextflow@v2
         with: {version: '${{ inputs.nextflow-version }}'}
+      # The failed attempt leaves a half-installed copy that the retry would reuse: delete it first.
       - if: steps.nf.outcome == 'failure'
-        run: echo "::warning::Nextflow setup failed; retrying in 30 s" && sleep 30
+        run: |
+          echo "::warning::Nextflow setup failed; deleting the partial install and retrying in 30 s"
+          rm -rf "$RUNNER_TOOL_CACHE/nextflow" "$HOME/.nextflow/framework"
+          sleep 30
       - if: steps.nf.outcome == 'failure'
         uses: nf-core/setup-nextflow@v2
         with: {version: '${{ inputs.nextflow-version }}'}
