@@ -52,7 +52,15 @@ jobs:
     defaults: {run: {working-directory: '${{ inputs.working-directory }}'}}
     steps:
       - uses: actions/checkout@v4
-      - uses: nf-core/setup-nextflow@v2
+      # The installer sometimes fails on the runner ("Could not run 'nextflow help'"); retry once.
+      - id: nf
+        continue-on-error: true
+        uses: nf-core/setup-nextflow@v2
+        with: {version: '${{ inputs.nextflow-version }}'}
+      - if: steps.nf.outcome == 'failure'
+        run: echo "::warning::Nextflow setup failed; retrying in 30 s" && sleep 30
+      - if: steps.nf.outcome == 'failure'
+        uses: nf-core/setup-nextflow@v2
         with: {version: '${{ inputs.nextflow-version }}'}
       - run: nextflow run . -profile test -stub-run --outdir stub-results
 
@@ -62,7 +70,15 @@ jobs:
     defaults: {run: {working-directory: '${{ inputs.working-directory }}'}}
     steps:
       - uses: actions/checkout@v4
-      - uses: nf-core/setup-nextflow@v2
+      # The installer sometimes fails on the runner ("Could not run 'nextflow help'"); retry once.
+      - id: nf
+        continue-on-error: true
+        uses: nf-core/setup-nextflow@v2
+        with: {version: '${{ inputs.nextflow-version }}'}
+      - if: steps.nf.outcome == 'failure'
+        run: echo "::warning::Nextflow setup failed; retrying in 30 s" && sleep 30
+      - if: steps.nf.outcome == 'failure'
+        uses: nf-core/setup-nextflow@v2
         with: {version: '${{ inputs.nextflow-version }}'}
       - name: Read version from nextflow.config
         id: ver
