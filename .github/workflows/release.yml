@@ -62,10 +62,15 @@ jobs:
     steps:
       - id: app
         if: env.APP_ID != ''
+        # A repo the app is not installed on gets a 404 here. Fall back to github.token
+        # (release PRs then get no CI until closed and reopened) instead of failing the release.
+        continue-on-error: true
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - if: steps.app.outcome == 'failure'
+        run: echo "::warning::Release app token failed (is the app installed on ${{ github.repository }}?). Using github.token; release PRs will need a close and reopen to get CI."
       - id: rp
         uses: googleapis/release-please-action@v4
         with:
