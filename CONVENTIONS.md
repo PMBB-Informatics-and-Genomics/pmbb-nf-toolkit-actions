@@ -48,6 +48,22 @@ Use exactly one of the nf-core style labels on each process: `process_single`, `
 
 The output directory param is always named `outdir`.
 
+## Params file vs site config
+
+A run takes two kinds of input, kept in separate files:
+
+- **Params file** (`-params-file params.yaml`, YAML or JSON): the run's choices only: inputs, phenotypes, cohorts, covariates, `outdir`. Every name is in `nextflow_schema.json`, which validates it.
+- **Site config** (`-c` / `-profile`, from the private pmbb-nf-toolkit-site repo): executor, queues, container engine, resource overrides, reference paths.
+
+The legacy workbench put all of this in one `conf/*.config`. The overhaul split it because:
+
+1. **Pipeline repos are public and scrubbed.** They can't hold paths, queues or hostnames, so site material has to live somewhere else.
+2. **The params file is the versioned interface.** Schema validation, the `schema-diff` check and [VERSIONING.md](VERSIONING.md) ("will my existing params file still work?") all key on it. The same file runs on any site; only the `-c` config changes.
+3. **Precedence protects run settings.** The command line beats `-params-file`, which beats `params { }` in a `-c` config, which beats pipeline defaults. A site config can't silently override a run's choices.
+4. **Site CI uses the same format.** Site test cases are `tests/<x>/<case>/params.yaml` ([M9](#migration-checklist)).
+
+Params set inside `params { }` in a `-c` config still work (the names are the same), but they aren't the recommended pattern. Use `-c`, never `-C`, which drops the pipeline's own config (profiles, defaults, resource labels). The user-facing version of this section is "Configuring a run" in a pipeline README (see the saige-family README).
+
 ## Test tiers
 
 - **`core`**: nf-test cases tagged `core` run on every PR (`nf-test test --tag core`).
